@@ -24,10 +24,10 @@ flowchart LR
     C --> V
 ```
 
-1. **`01_ingest_raw`** loads 10 nflverse datasets, covering 2016–2026.
-2. **`02_explore`** builds the weekly rankings, forecasts, and research tables.
-3. **`03_validate`** runs 32 checks that rebuild key numbers from the raw data and compare them to the dashboard tables. When a Databricks-hosted model is available, an AI agent looks into any failure using read-only queries.
-4. **`04_pass_run_model`** trains and tests the pass/run model.
+1. **[`01_ingest_raw`](Notebooks/01_ingest_raw.ipynb)** loads 10 nflverse datasets, covering 2016–2026.
+2. **[`02_explore`](Notebooks/02_explore.ipynb)** builds the weekly rankings, forecasts, and research tables.
+3. **[`03_validate`](Notebooks/03_validate.ipynb)** runs 33 checks that rebuild key numbers from the raw data, compare them to the dashboard tables, and make sure the data is current. An AI agent (Llama 3.3 70B, hosted on Databricks) looks into any failure. It can only read data, and it has to give evidence for anything it flags.
+4. **[`04_pass_run_model`](Notebooks/04_pass_run_model.ipynb)** trains and tests the pass/run model.
 
 A Databricks job runs the weekly steps on a schedule. A Genie space answers plain-English questions about the tables.
 
@@ -82,6 +82,7 @@ What stood out during the season, and what it led to. Ranks from Week 9 on use t
 | 15 | Detroit led the league with 52 sacks, about 9 more than its pressure would normally produce | Pass rush now combines pressure and finishing, and pass defense is split into pass rush, scrambles, and coverage |
 | 15 | NFC teams were 43–29 against the AFC | Compared the two by EPA in those games, and NFC offenses were better per play too (0.04 vs. 0.02) |
 | 16 | nflverse rebuilt its EPA model and republished every past season | Recalculated everything here. The numbers moved, but the conclusions held |
+| 16 | The republished charting files used a different date format, which broke the box-count load without stopping the job | Fixed the load and added a check that fails the job if charting data falls behind |
 
 ---
 
@@ -121,19 +122,22 @@ Defenses now play with more defensive backs and fewer players near the line. A *
 
 ## Part 3: Can you tell pass from run before the snap?
 
-I trained a gradient boosting model on 2018–2024 (about 250,000 plays), then tested it once on 2025.
+I trained a gradient boosting model on 2018–2025 (about 289,000 plays), then tested it on the 2026 season through Week 15 (about 29,000 plays), which it had never seen.
 
-| 2025 test | Accuracy | AUC |
+| 2026 test | Accuracy | AUC |
 |---|---|---|
-| Down and distance only | 64.8% | 0.709 |
-| Logistic regression | 72.9% | 0.788 |
-| **Gradient boosting** | **74.9%** | **0.825** |
+| Down and distance only | 64.6% | 0.711 |
+| Logistic regression | 72.7% | 0.797 |
+| **Gradient boosting** | **75.4%** | **0.831** |
 
-- **The probabilities hold up.** Predicted and actual pass rates are 0.7 points apart on average.
-- **It's right when it's sure.** It was at least 80% confident on 41% of plays, and right on 91% of those.
-- **What matters most:** shotgun, down, yards to go, then defenders in the box.
+- **It holds up across seasons.** Trained through 2024 and tested on 2025, gradient boosting got 74.9% right with a 0.825 AUC.
+- **The probabilities hold up too.** Predicted and actual pass rates are 0.9 points apart on average.
+- **It's right when it's sure.** It was at least 80% confident on 39% of plays, and right on 92% of those.
+- **What matters most:** shotgun, down, yards to go, then the score.
 
-It doesn't know the quarterback, the play-caller, or pre-snap motion. Defenders in the box also reflects what the defense already expects, so it doesn't cause the play call.
+**Working around missing data:** personnel and box counts for 2026 aren't published yet. A model trained with them drops to 69.7% when they're missing, so the 2026 version leaves them out. It also doesn't know the quarterback, the play-caller, or pre-snap motion.
+
+Results: [pass_run_model_results.csv](results/pass_run_model_results.csv)
 
 ---
 
@@ -165,10 +169,10 @@ Notebooks/
   02_explore           rankings, forecasts, personnel trends, light-box research
   03_validate          checks the dashboard numbers against the raw data
   04_pass_run_model    pass/run prediction model
-results/               finished tables as CSVs
-Efficiency.png
-Light_Box.png
-README.md
+results/               current tables as CSVs
+archive/week_09/       Week 9 tables and screenshots, from before the EPA update
+Efficiency.png         team efficiency chart
+Light_Box.png          light-box chart
 ```
 
 ## What's next

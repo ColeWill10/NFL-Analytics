@@ -1,4 +1,0 @@
-model,auc,accuracy,log_loss
-down & distance,0.709,0.648,0.592
-logistic regression,0.788,0.729,0.546
-gradient boosting,0.825,0.749,0.494
